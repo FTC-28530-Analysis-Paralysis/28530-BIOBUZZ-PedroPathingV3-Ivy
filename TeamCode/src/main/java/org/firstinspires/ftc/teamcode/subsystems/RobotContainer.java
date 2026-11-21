@@ -21,6 +21,8 @@ public class RobotContainer {
 
     public final GateServo gateServo = new GateServo();
 
+    public final KickerServo kickerServo = new KickerServo();
+
     public RobotContainer(HardwareMap hardwareMap, Telemetry telemetry) {
         intake.init(hardwareMap, telemetry);
         launcher.init(hardwareMap, telemetry);
