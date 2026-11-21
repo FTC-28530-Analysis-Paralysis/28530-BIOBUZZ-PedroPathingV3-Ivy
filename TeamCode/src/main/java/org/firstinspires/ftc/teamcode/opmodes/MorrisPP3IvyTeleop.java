@@ -128,6 +128,13 @@ public class MorrisPP3IvyTeleop extends OpMode {
             }
         }
 
+        if (gamepad1.dpadLeftWasPressed()){
+            robot.kickerServo.Open();
+        }
+        if (gamepad1.dpadRightWasPressed()){
+            robot.kickerServo.Close();
+        }
+
         // Reverse Intake
         if (gamepad1.bWasPressed()) {
             isIntakeRunning = false;
