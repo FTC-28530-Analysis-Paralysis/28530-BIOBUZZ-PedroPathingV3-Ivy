@@ -43,14 +43,14 @@ public class HiveUpTeamplayPath implements PathContainer {
 
         start = poseFactory.of(58, 8.5, 90);
         score = poseFactory.of(58, 24, 90);
-        gardenApproach = poseFactory.of(24, 9.5, 180);
-        scoreToGardenApproachControl1 = poseFactory.of(57, 21, 0);
-        scoreToGardenApproachControl2 = poseFactory.of(37, 9.5, 0);
-        gardenPickup = poseFactory.of(9, 9, 180);
+        gardenApproach = poseFactory.of(9.5, 9.5, 180);
+        scoreToGardenApproachControl1 = poseFactory.of(57, 34, 0);
+        scoreToGardenApproachControl2 = poseFactory.of(9.5, 34, 0);
+        gardenPickup = poseFactory.of(9.34, 7.5, 270);
         gardenToScoreControl1 = poseFactory.of(20.0, 15.5, 0);
-        flower = poseFactory.of(12, 42, 180);
+        flower = poseFactory.of(12, 40, 180);
         scoreToFlowerControl1 = poseFactory.of(58, 30.0, 0);
-        scoreToFlowerControl2 = poseFactory.of(25, 42.0, 0);
+        scoreToFlowerControl2 = poseFactory.of(25, 40.0, 0);
         flowerToScoreControl1 = poseFactory.of(25.5, 42, 0);
         flowerToScoreControl2 = poseFactory.of(57, 30, 0);
         park = poseFactory.of(10, 93.5, 90);

@@ -32,6 +32,7 @@ public class MorrisPP3IvyTeleop extends OpMode {
 
     public final Pose start = poseFactory.of(57, 8.5, 90);
     private boolean isIntakeRunning = false;
+    private boolean isKickerOpen = false;
 
     @Override
     public void init() {
@@ -88,6 +89,7 @@ public class MorrisPP3IvyTeleop extends OpMode {
                 driverAssist.getNearestHivePose().x(), driverAssist.getNearestHivePose().y());
         telemetry.addLine("[Back/Select Button] Reset Heading (0°)");
         telemetry.addData("Robot Pose", "X: %.1f | Y: %.1f", follower.pose().x(), follower.pose().y());
+        telemetry.addData("Kicker ", isKickerOpen ? "Open" : "Closed");
         telemetry.addLine("--------------------------------");
         telemetry.addData("Intake Status [A / B]", isIntakeRunning ? "RUNNING" : "STOPPED");
         robot.launcher.addTelemetry(telemetry);
@@ -123,22 +125,27 @@ public class MorrisPP3IvyTeleop extends OpMode {
             isIntakeRunning = !isIntakeRunning;
             if (isIntakeRunning) {
                 robot.intake.start();
+                robot.transfer.feed();
             } else {
                 robot.intake.stop();
+                robot.transfer.stop();
             }
         }
 
-        if (gamepad1.dpadLeftWasPressed()){
-            robot.kickerServo.Open();
-        }
         if (gamepad1.dpadRightWasPressed()){
-            robot.kickerServo.Close();
+            Scheduler.schedule(robot.kickerServo.Open());
+            isKickerOpen = true;
+        }
+        if (gamepad1.dpadLeftWasPressed()){
+            Scheduler.schedule(robot.kickerServo.Close());
+            isKickerOpen = false;
         }
 
         // Reverse Intake
         if (gamepad1.bWasPressed()) {
             isIntakeRunning = false;
             robot.intake.reverse();
+            robot.transfer.reverse();
         }
 
         // Adjust Launcher Velocity with Dpad Up / Down

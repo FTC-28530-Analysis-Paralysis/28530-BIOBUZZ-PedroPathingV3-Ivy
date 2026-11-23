@@ -112,19 +112,24 @@ public class HiveUpTeamplayRoutine implements AutoRoutine {
                             robot.launcher.spinUpCommand()
                     ),
                     robot.launchSequenceCommand(),
+                    follow(follower, path.scoreToPark())
 
-                    // 4. Head to Flower, Intake, Return to Score & Launch
-                    follow(follower, path.scoreToFlower()),
-                    sequential(
-                            robot.intake.startCommand(),
-                            waitMs(1500),
-                            robot.intake.stopCommand()
-                    ),
-                    parallel(
-                            follow(follower, path.flowerToScore()),
-                            robot.launcher.spinUpCommand()
-                    ),
-                    robot.launchSequenceCommand()
+//                    // 4. Head to Flower, Intake, Return to Score & Launch
+//                    parallel(
+//                            follow(follower, path.scoreToFlower()),
+//                            robot.kickerServo.Open()
+//                    ),
+//                    sequential(
+//                            robot.intake.startCommand(),
+////                            robot.kickerServo.Wiggle(1),
+//                            waitMs(1000),
+//                            robot.intake.stopCommand()
+//                    ),
+//                    parallel(
+//                            follow(follower, path.flowerToScore()),
+//                            robot.launcher.spinUpCommand()
+//                    ),
+//                    robot.launchSequenceCommand()
             );
         }
 

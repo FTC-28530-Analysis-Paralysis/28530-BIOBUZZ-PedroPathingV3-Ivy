@@ -140,7 +140,7 @@ public class ConfigurableAutoOpMode extends OpMode {
                     : GameState.Alliance.RED;
             return true;
         } else if (gamepad1.dpadRightWasPressed()) {
-            startDelaySeconds = Math.min(10.0, startDelaySeconds + 1.0);
+            startDelaySeconds = Math.min(20.0, startDelaySeconds + 1.0);
             return false;
         } else if (gamepad1.dpadLeftWasPressed()) {
             startDelaySeconds = Math.max(0.0, startDelaySeconds - 1.0);

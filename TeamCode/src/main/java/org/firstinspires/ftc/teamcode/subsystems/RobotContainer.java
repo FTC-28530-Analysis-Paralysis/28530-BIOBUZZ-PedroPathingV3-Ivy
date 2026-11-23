@@ -30,6 +30,7 @@ public class RobotContainer {
         swivel.init(hardwareMap, telemetry);
         limelight.init(hardwareMap, telemetry);
         gateServo.init(hardwareMap, telemetry);
+        kickerServo.init(hardwareMap, telemetry);
     }
 
     /**
@@ -47,7 +48,7 @@ public class RobotContainer {
      * @param totalDurationSeconds Total duration for the launching sequence.
      */
     public Command launchSequenceCommand(double totalDurationSeconds) {
-        double pulseDuration = 0.3; // Duration of each burst pulse in seconds
+        double pulseDuration = 0.75; // Duration of each burst pulse in seconds
         int pulseCount = Math.max(1, (int) Math.ceil(totalDurationSeconds / pulseDuration));
 
         Command[] pulses = new Command[pulseCount];
@@ -56,8 +57,9 @@ public class RobotContainer {
                     waitUntil(launcher::isAtTargetSpeed),
                     transfer.feedCommand(),
                     gateServo.Open(),
-                    waitMs(pulseDuration * 1000.0),
-                    gateServo.Close()
+                    waitMs(pulseDuration/2 * 1000.0),
+                    gateServo.Close(),
+                    waitMs(pulseDuration/2 * 1000.0)
             );
         }
 
@@ -65,6 +67,7 @@ public class RobotContainer {
                 launcher.spinUpCommand(),
                 intake.startCommand(),
                 sequential(pulses),
+                gateServo.Close(),
                 transfer.stopCommand()
         );
     }

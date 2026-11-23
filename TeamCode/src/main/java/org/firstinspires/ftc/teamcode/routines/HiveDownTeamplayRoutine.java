@@ -50,8 +50,10 @@ public class HiveDownTeamplayRoutine implements AutoRoutine {
                             follow(follower, path.scoreToFlowerBC6()),
                             robot.intake.startCommand()
                     ),
+                    robot.kickerServo.Wiggle(1),
                     waitMs(1500.0),
                     robot.intake.stopCommand(),
+                    robot.kickerServo.Close(),
 
                     // 3. Return to Score, Prepare Limelight for Hive tip detection & Launch
                     parallel(
@@ -95,14 +97,20 @@ public class HiveDownTeamplayRoutine implements AutoRoutine {
                     // 2. Move to Flower BC6 & Intake
                     parallel(
                             follow(follower, path.scoreToFlowerBC6()),
-                            robot.intake.startCommand()
+                            robot.kickerServo.Open()
                     ),
-                    waitMs(1500.0),
-                    robot.intake.stopCommand(),
+                    sequential(
+                            robot.intake.startCommand(),
+//                            robot.kickerServo.Wiggle(1),
+                            waitMs(1000),
+                            robot.intake.stopCommand()
+
+                    ),
 
                     // 3. Return to Score & Launch
                     parallel(
                             follow(follower, path.flowerBC6ToScore()),
+//                            robot.kickerServo.Wiggle(1),
                             robot.launcher.spinUpCommand()
                     ),
                     robot.launchSequenceCommand(),
