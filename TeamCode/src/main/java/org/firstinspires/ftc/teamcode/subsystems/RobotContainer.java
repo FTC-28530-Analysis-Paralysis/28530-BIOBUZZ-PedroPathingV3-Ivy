@@ -15,17 +15,20 @@ public class RobotContainer {
 
     public final IntakeSubsystem intake = new IntakeSubsystem();
     public final LauncherSubsystem launcher = new LauncherSubsystem();
+    public final CatapultSubsystem catapult = new CatapultSubsystem();
+    public final FlowerArmSubsystem flowerArm = new FlowerArmSubsystem();
     public final TransferSubsystem transfer = new TransferSubsystem();
     public final SwivelSubsystem swivel = new SwivelSubsystem();
     public final LimelightSubsystem limelight = new LimelightSubsystem();
 
     public final GateServo gateServo = new GateServo();
-
     public final KickerServo kickerServo = new KickerServo();
 
     public RobotContainer(HardwareMap hardwareMap, Telemetry telemetry) {
         intake.init(hardwareMap, telemetry);
         launcher.init(hardwareMap, telemetry);
+        catapult.init(hardwareMap, telemetry);
+        flowerArm.init(hardwareMap, telemetry);
         transfer.init(hardwareMap, telemetry);
         swivel.init(hardwareMap, telemetry);
         limelight.init(hardwareMap, telemetry);
