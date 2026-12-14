@@ -21,17 +21,20 @@ public class FlowerArmSubsystem {
     // Default Servo Position Constants (0.0 to 1.0 range)
     // Left Servo: Up = 0.88, Mid = 0.70, Down = 0.52 (Tunable)
     // Right Servo: Up = 0.11, Mid = 0.30, Down = 0.48 (Tunable)
-    public static double LEFT_UP_POS   = 0.88;
-    public static double LEFT_MID_POS  = 0.70;
-    public static double LEFT_DOWN_POS = 0.52; // Slightly higher than 0.50 to prevent hard stop binding
+    public static double LEFT_UP_POS   = 0.9; // Slightly lower than 1 to prevent hard stop binding
+    public static double LEFT_MID_POS = 0.5; // Filter and block nectar
+    public static double LEFT_FLOWER_POS = 0.2;
+    public static double LEFT_DOWN_POS = 0.1; // Slightly higher than 0 to prevent hard stop binding
 
-    public static double RIGHT_UP_POS   = 0.11;
-    public static double RIGHT_MID_POS  = 0.30;
-    public static double RIGHT_DOWN_POS = 0.48; // Matched position for right servo
+    public static double RIGHT_UP_POS   = 0.1;
+    public static double RIGHT_MID_POS = 0.5; // Filter and block nectar
+    public static double RIGHT_FLOWER_POS = 0.8;
+    public static double RIGHT_DOWN_POS = 0.9; // Matched position for right servo
 
     public enum ArmPosition {
         UP("UP (Home)"),
-        DOWN("DOWN (Ground Intake)"),
+        DOWN_GROUND("DOWN_GROUND (Ground Intake)"),
+        DOWN_FLOWER("DOWN_FLOWER (Flower Intake)"),
         MID("MID (Nectar Filter)");
 
         private final String description;
@@ -65,18 +68,18 @@ public class FlowerArmSubsystem {
     }
 
     /**
-     * Positions arm DOWN (Full travel position to floor).
+     * Positions arm DOWN_GROUND (Full travel position to floor).
      */
-    public void setDown() {
+    public void setDownGround() {
         if (leftFlowerRamp != null && rightFlowerRamp != null) {
             leftFlowerRamp.setPosition(clamp(LEFT_DOWN_POS));
             rightFlowerRamp.setPosition(clamp(RIGHT_DOWN_POS));
-            currentPosition = ArmPosition.DOWN;
+            currentPosition = ArmPosition.DOWN_GROUND;
         }
     }
 
     /**
-     * Positions arm MID (Filter position).
+     * Positions arm MID (Filter and block nectar position).
      */
     public void setMid() {
         if (leftFlowerRamp != null && rightFlowerRamp != null) {
@@ -87,15 +90,26 @@ public class FlowerArmSubsystem {
     }
 
     /**
-     * Allows adjusting the DOWN position target slightly further down or up to tune ground clearance.
+     * Positions arm DOWN_FLOWER (Flower intake position).
+     */
+    public void setFlowerPosition() {
+        if (leftFlowerRamp != null && rightFlowerRamp != null) {
+            leftFlowerRamp.setPosition(clamp(LEFT_FLOWER_POS));
+            rightFlowerRamp.setPosition(clamp(RIGHT_FLOWER_POS));
+            currentPosition = ArmPosition.DOWN_FLOWER;
+        }
+    }
+
+    /**
+     * Allows adjusting the DOWN_GROUND position target slightly further down or up to tune ground clearance.
      *
      * @param delta Position adjustment (-0.05 to +0.05).
      */
-    public void adjustDownPosition(double delta) {
-        LEFT_DOWN_POS  = clamp(LEFT_DOWN_POS - delta);
-        RIGHT_DOWN_POS = clamp(RIGHT_DOWN_POS + delta);
-        if (currentPosition == ArmPosition.DOWN) {
-            setDown();
+    public void adjustFlowerPosition(double delta) {
+        LEFT_FLOWER_POS  = clamp(LEFT_FLOWER_POS - delta);
+        RIGHT_FLOWER_POS = clamp(RIGHT_FLOWER_POS + delta);
+        if (currentPosition == ArmPosition.DOWN_FLOWER) {
+            setFlowerPosition();
         }
     }
 
@@ -126,10 +140,14 @@ public class FlowerArmSubsystem {
     }
 
     public Command downCommand() {
-        return instant(this::setDown);
+        return instant(this::setDownGround);
     }
 
     public Command midCommand() {
         return instant(this::setMid);
+    }
+
+    public Command flowerCommand() {
+        return instant(this::setFlowerPosition);
     }
 }

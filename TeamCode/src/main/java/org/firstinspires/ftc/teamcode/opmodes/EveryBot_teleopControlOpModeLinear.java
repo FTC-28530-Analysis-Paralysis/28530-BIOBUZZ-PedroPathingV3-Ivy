@@ -106,8 +106,8 @@ public class EveryBot_teleopControlOpModeLinear extends LinearOpMode {
         rightBackDrive.setDirection(DcMotor.Direction.REVERSE);
 
         intake.setDirection(DcMotor.Direction.FORWARD);    // Forward should INTAKE.
-        catapult1.setDirection(DcMotor.Direction.FORWARD); // Forward should pivot DOWN.
-        catapult2.setDirection(DcMotor.Direction.REVERSE); // Reverse should pivot DOWN.
+        catapult1.setDirection(DcMotor.Direction.FORWARD); // Forward should pivot DOWN_GROUND.
+        catapult2.setDirection(DcMotor.Direction.REVERSE); // Reverse should pivot DOWN_GROUND.
 
 // ============================================================
 // SERVO HARDWARE INIT
@@ -251,7 +251,7 @@ public class EveryBot_teleopControlOpModeLinear extends LinearOpMode {
 
             String catapult_mode_str;
             if      (pivotMode == CatapultModes.UP)   catapult_mode_str = "UP";
-            else if (pivotMode == CatapultModes.DOWN)  catapult_mode_str = "DOWN";
+            else if (pivotMode == CatapultModes.DOWN)  catapult_mode_str = "DOWN_GROUND";
             else                                       catapult_mode_str = "HOLD";
 
 // ============================================================

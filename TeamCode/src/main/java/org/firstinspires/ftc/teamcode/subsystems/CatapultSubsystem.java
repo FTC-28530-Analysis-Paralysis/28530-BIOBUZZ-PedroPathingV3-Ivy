@@ -11,9 +11,11 @@ import com.qualcomm.robotcore.util.ElapsedTime;
 
 import org.firstinspires.ftc.robotcore.external.Telemetry;
 
+import java.util.Locale;
+
 /**
- * CatapultSubsystem for Everybot dual-motor catapult launcher using PIDF position control,
- * variable ball-count gain tuning, and Ivy Command orchestration.
+ * CatapultSubsystem for Everybot dual-motor catapult launcher using a single unified
+ * Asymmetrical Velocity-PIDF launch controller and position-PIDF return controller.
  */
 public class CatapultSubsystem {
 
@@ -25,42 +27,47 @@ public class CatapultSubsystem {
 
     // Target angle constants (in degrees)
     public static double REST_ANGLE_DEGREES   = 0.0;
-    public static double LAUNCH_ANGLE_DEGREES = 70.0; // Tunable target launch release angle
+    public static double LAUNCH_ANGLE_DEGREES = 70.0; // Gobilda 223rpm motor target launch release angle
 
-    // PIDF Configuration per Ball Count
+    public enum Mode {
+        LAUNCHING,   // Forward stroke: Velocity-PIDF launch control
+        RETRACTING,  // Return stroke: Position-PIDF return control
+        HOLD         // Idle / 0.0 power at home
+    }
+
+    // PIDF & Target Velocity Configuration Structure
     public static class BallPidfConfig {
-        public double kP;
-        public double kI;
-        public double kD;
-        public double kF;        // Cosine feedforward gain for arm gravity
-        public double maxPower;  // Maximum power cap
+        public double kV;                  // Velocity Proportional gain (deg/sec error)
+        public double kI;                  // Position Integral gain (return stroke)
+        public double kD;                  // Derivative gain (damping)
+        public double kF;                  // Cosine feedforward gain for arm gravity
+        public double maxPower;            // Maximum power cap
+        public double targetVelocityDegSec; // Target launch release velocity (deg/sec)
 
-        public BallPidfConfig(double kP, double kI, double kD, double kF, double maxPower) {
-            this.kP = kP;
+        public BallPidfConfig(double kV, double kI, double kD, double kF, double maxPower, double targetVelocityDegSec) {
+            this.kV = kV;
             this.kI = kI;
             this.kD = kD;
             this.kF = kF;
             this.maxPower = maxPower;
+            this.targetVelocityDegSec = targetVelocityDegSec;
         }
     }
 
-    // Preset PIDF parameters tuned for 1, 2, 3, or 4 ball payloads
-    // More balls = higher mass = higher kP & feedforward to maintain launch velocity
-    public static BallPidfConfig PIDF_1_BALL = new BallPidfConfig(0.025, 0.0001, 0.0010, 0.05, 0.85);
-    public static BallPidfConfig PIDF_2_BALL = new BallPidfConfig(0.030, 0.0001, 0.0010, 0.06, 0.89);
-    public static BallPidfConfig PIDF_3_BALL = new BallPidfConfig(0.038, 0.0002, 0.0015, 0.08, 0.96);
-    public static BallPidfConfig PIDF_4_BALL = new BallPidfConfig(0.048, 0.0002, 0.0015, 0.10, 1.00);
+    // Unified Launch Velocity-PIDF Parameters (Single tuning configuration for all payload combinations)
+    public static BallPidfConfig PIDF_LAUNCH = new BallPidfConfig(0.0035, 0.0001, 0.0006, 0.07, 0.95, 550.0);
 
-    // Return PIDF configuration (gentler return to home against hard stop)
-    public static BallPidfConfig PIDF_RETURN = new BallPidfConfig(0.015, 0.0, 0.0005, 0.0, 0.60);
+    // Return Position-PIDF Configuration (gentler return to home against hard stop)
+    public static BallPidfConfig PIDF_RETURN = new BallPidfConfig(0.015, 0.0, 0.0005, 0.0, 0.60, 0.0);
 
     // Controller State
+    private Mode currentMode = Mode.HOLD;
     private double targetAngleDegrees = REST_ANGLE_DEGREES;
     private BallPidfConfig activeConfig = PIDF_RETURN;
-    private int selectedBallCount = 1;
 
     private double integralSum = 0.0;
     private double lastError = 0.0;
+    private double lastVelError = 0.0;
     private final ElapsedTime pidfTimer = new ElapsedTime();
     private final ElapsedTime commandTimer = new ElapsedTime();
 
@@ -89,52 +96,91 @@ public class CatapultSubsystem {
         }
     }
 
-    /**
-     * Sets target launch angle and selects the variable PIDF configuration based on ball count.
-     *
-     * @param ballCount Number of balls being launched (1, 2, 3, or 4).
-     * @param angleDeg  Target launch angle in degrees.
-     */
-    public void setLaunchConfig(int ballCount, double angleDeg) {
-        this.selectedBallCount = Math.max(1, Math.min(4, ballCount));
-        this.targetAngleDegrees = angleDeg;
+    public enum TuneParameter {
+        LAUNCH_KV("kV (Vel Prop Gain)", 0.0005),
+        LAUNCH_KD("kD (Vel Deriv Damping)", 0.0002),
+        LAUNCH_KF("kF (Gravity Feedforward)", 0.01),
+        TARGET_VELOCITY("Target Velocity (deg/s)", 15.0),
+        LAUNCH_MAX_POWER("Launch Max Power Cap", 0.02),
+        RETURN_KP("Return Position kP", 0.002),
+        RETURN_KD("Return Position kD", 0.0002);
 
-        switch (this.selectedBallCount) {
-            case 1:  activeConfig = PIDF_1_BALL; break;
-            case 2:  activeConfig = PIDF_2_BALL; break;
-            case 3:  activeConfig = PIDF_3_BALL; break;
-            case 4:
-            default: activeConfig = PIDF_4_BALL; break;
+        private final String labelName;
+        private final double step;
+
+        TuneParameter(String labelName, double step) {
+            this.labelName = labelName;
+            this.step = step;
         }
+
+        public String getLabel() { return labelName; }
+        public double getStep() { return step; }
+    }
+
+    public void adjustParameter(TuneParameter param, double direction) {
+        double step = param.getStep() * Math.signum(direction);
+
+        switch (param) {
+            case LAUNCH_KV:
+                PIDF_LAUNCH.kV = Math.max(0.0001, Math.min(0.050, PIDF_LAUNCH.kV + step));
+                break;
+            case LAUNCH_KD:
+                PIDF_LAUNCH.kD = Math.max(0.0001, Math.min(0.020, PIDF_LAUNCH.kD + step));
+                break;
+            case LAUNCH_KF:
+                PIDF_LAUNCH.kF = Math.max(0.00, Math.min(0.30, PIDF_LAUNCH.kF + step));
+                break;
+            case TARGET_VELOCITY:
+                PIDF_LAUNCH.targetVelocityDegSec = Math.max(100.0, Math.min(1000.0, PIDF_LAUNCH.targetVelocityDegSec + step));
+                break;
+            case LAUNCH_MAX_POWER:
+                PIDF_LAUNCH.maxPower = Math.max(0.10, Math.min(1.00, PIDF_LAUNCH.maxPower + step));
+                break;
+            case RETURN_KP:
+                PIDF_RETURN.kV = Math.max(0.001, Math.min(0.050, PIDF_RETURN.kV + step));
+                break;
+            case RETURN_KD:
+                PIDF_RETURN.kD = Math.max(0.0001, Math.min(0.020, PIDF_RETURN.kD + step));
+                break;
+        }
+    }
+
+    /**
+     * Configures catapult for a Velocity-PIDF launch sequence.
+     */
+    public void setLaunchConfig() {
+        this.targetAngleDegrees = LAUNCH_ANGLE_DEGREES;
+        this.activeConfig = PIDF_LAUNCH;
+        this.currentMode = Mode.LAUNCHING;
 
         integralSum = 0.0;
         lastError = 0.0;
+        lastVelError = 0.0;
         pidfTimer.reset();
         commandTimer.reset();
     }
 
     /**
-     * Configures PIDF for returning the catapult back down to home position.
+     * Configures Position-PIDF for returning the catapult back down to home position.
      */
     public void setReturnConfig() {
         this.targetAngleDegrees = REST_ANGLE_DEGREES;
         this.activeConfig = PIDF_RETURN;
+        this.currentMode = Mode.RETRACTING;
         integralSum = 0.0;
         lastError = 0.0;
         pidfTimer.reset();
         commandTimer.reset();
     }
 
-    /**
-     * Converts angle in degrees to encoder ticks.
-     */
+    public Mode getCurrentMode() {
+        return currentMode;
+    }
+
     public static double degreesToTicks(double degrees) {
         return (TICKS_PER_REV * degrees) / 360.0;
     }
 
-    /**
-     * Converts encoder ticks to angle in degrees.
-     */
     public static double ticksToDegrees(double ticks) {
         return (360.0 * ticks) / TICKS_PER_REV;
     }
@@ -149,46 +195,89 @@ public class CatapultSubsystem {
     }
 
     /**
-     * Returns true if catapult arm is within target angle tolerance.
+     * Returns current arm velocity in degrees per second.
      */
+    public double getCurrentVelocityDegPerSec() {
+        if (leftCatapult == null) return 0.0;
+        double ticksPerSec = leftCatapult.getVelocity();
+        return Math.abs(ticksToDegrees(ticksPerSec));
+    }
+
     public boolean isAtTargetAngle(double toleranceDegrees) {
         return Math.abs(targetAngleDegrees - getCurrentAngleDegrees()) <= toleranceDegrees;
     }
 
     /**
-     * Periodic PIDF update method to calculate motor power and drive position.
+     * Periodic catapult update method:
+     * - LAUNCHING: Continuous Velocity-PIDF Control. Smoothly regulates arm launch speed.
+     * - RETRACTING: Controlled Position-PIDF return down to home position.
+     * - HOLD: 0.0 power at rest.
      */
     public void update() {
         if (leftCatapult == null || rightCatapult == null) return;
 
-        double dt = pidfTimer.seconds();
-        pidfTimer.reset();
-        if (dt <= 0.0 || dt > 0.2) dt = 0.02; // Safeguard against timer jumps
-
         double currentAngle = getCurrentAngleDegrees();
-        double error = targetAngleDegrees - currentAngle;
 
-        // Proportional
-        double pTerm = activeConfig.kP * error;
+        if (currentMode == Mode.LAUNCHING) {
+            if (currentAngle >= targetAngleDegrees || commandTimer.milliseconds() > 300) {
+                setReturnConfig();
+                return;
+            }
 
-        // Integral with anti-windup clamping
-        integralSum += error * dt;
-        integralSum = Math.max(-200.0, Math.min(200.0, integralSum));
-        double iTerm = activeConfig.kI * integralSum;
+            double dt = pidfTimer.seconds();
+            pidfTimer.reset();
+            if (dt <= 0.0 || dt > 0.2) dt = 0.02;
 
-        // Derivative
-        double dTerm = activeConfig.kD * ((error - lastError) / dt);
-        lastError = error;
+            double currentVel = getCurrentVelocityDegPerSec();
+            double velError = activeConfig.targetVelocityDegSec - currentVel;
 
-        // Cosine feedforward for arm gravity compensation
-        double fTerm = activeConfig.kF * Math.cos(Math.toRadians(currentAngle));
+            double pVel = activeConfig.kV * velError;
+            double velDerivative = (velError - lastVelError) / dt;
+            lastVelError = velError;
+            double dVel = activeConfig.kD * velDerivative;
+            double fGravity = activeConfig.kF * Math.cos(Math.toRadians(currentAngle));
 
-        // Total power output clamped to active maxPower
-        double power = pTerm + iTerm + dTerm + fTerm;
-        power = Math.max(-activeConfig.maxPower, Math.min(activeConfig.maxPower, power));
+            double power = -(pVel + dVel + fGravity);
 
-        leftCatapult.setPower(power);
-        rightCatapult.setPower(power);
+            if (velError > 0) {
+                power = Math.min(-0.35, power);
+            }
+
+            power = Math.max(-activeConfig.maxPower, Math.min(activeConfig.maxPower, power));
+
+            leftCatapult.setPower(power);
+            rightCatapult.setPower(power);
+
+        } else if (currentMode == Mode.RETRACTING) {
+            double dt = pidfTimer.seconds();
+            pidfTimer.reset();
+            if (dt <= 0.0 || dt > 0.2) dt = 0.02;
+
+            double error = targetAngleDegrees - currentAngle;
+            double pTerm = activeConfig.kV * error;
+
+            integralSum += error * dt;
+            integralSum = Math.max(-200.0, Math.min(200.0, integralSum));
+            double iTerm = activeConfig.kI * integralSum;
+
+            double dTerm = activeConfig.kD * ((error - lastError) / dt);
+            lastError = error;
+
+            double fTerm = activeConfig.kF * Math.cos(Math.toRadians(currentAngle));
+
+            double power = pTerm + iTerm + dTerm + fTerm;
+            power = Math.max(-activeConfig.maxPower, Math.min(activeConfig.maxPower, power));
+
+            if (currentAngle <= REST_ANGLE_DEGREES + 2.0 || commandTimer.milliseconds() > 400) {
+                currentMode = Mode.HOLD;
+                stop();
+            } else {
+                leftCatapult.setPower(power);
+                rightCatapult.setPower(power);
+            }
+        } else {
+            stop();
+        }
     }
 
     public void stop() {
@@ -199,7 +288,7 @@ public class CatapultSubsystem {
     }
 
     /**
-     * Outputs diagnostic telemetry on Driver Station for PIDF catapult tuning.
+     * Outputs diagnostic telemetry on Driver Station for catapult testing.
      */
     public void addTelemetry(Telemetry telemetry) {
         if (leftCatapult == null) {
@@ -207,13 +296,18 @@ public class CatapultSubsystem {
             return;
         }
 
-        telemetry.addData("Catapult Ball Count Mode", "%d Ball(s) [kP: %.4f, MaxP: %.2f]",
-                selectedBallCount, activeConfig.kP, activeConfig.maxPower);
-        telemetry.addData("Catapult Angle (Current / Target)", "%.1f° / %.1f°",
-                getCurrentAngleDegrees(), targetAngleDegrees);
+        telemetry.addData("Catapult Mode / Angle", "%s | Current: %.1f° / Target: %.1f°",
+                currentMode.name(), getCurrentAngleDegrees(), targetAngleDegrees);
+        telemetry.addData("Catapult Velocity (Current / Target)", "%.1f°/s / %.1f°/s",
+                getCurrentVelocityDegPerSec(), activeConfig.targetVelocityDegSec);
         telemetry.addData("Catapult Motor Power", "L: %.2f | R: %.2f",
                 leftCatapult.getPower(), rightCatapult.getPower());
-        telemetry.addData("At Target Position", isAtTargetAngle(5.0) ? "YES" : "NO");
+
+        telemetry.addLine("--- UNIFIED CATAPULT PIDF CONFIGURATION ---");
+        telemetry.addLine(String.format(Locale.US, "Launch: kV=%.4f | kD=%.4f | kF=%.2f | TargetVel=%.0f°/s | MaxP=%.2f",
+                PIDF_LAUNCH.kV, PIDF_LAUNCH.kD, PIDF_LAUNCH.kF, PIDF_LAUNCH.targetVelocityDegSec, PIDF_LAUNCH.maxPower));
+        telemetry.addLine(String.format(Locale.US, "Return: kP=%.4f | kD=%.4f | MaxP=%.2f",
+                PIDF_RETURN.kV, PIDF_RETURN.kD, PIDF_RETURN.maxPower));
     }
 
     // =========================================================================
@@ -221,20 +315,20 @@ public class CatapultSubsystem {
     // =========================================================================
 
     /**
-     * Ivy Command to execute a complete catapult launch for a given ball count (1-4).
-     * Automatically moves to target launch angle with variable PIDF, waits for launch,
-     * returns to rest position, and holds.
-     *
-     * @param ballCount Number of balls being launched (1..4).
+     * Ivy Command to execute a full-impulse catapult launch.
+     */
+    public Command launchCommand() {
+        return sequential(
+                instant(this::setLaunchConfig),
+                waitUntil(() -> currentMode == Mode.HOLD || commandTimer.milliseconds() > 700)
+        );
+    }
+
+    /**
+     * Overloaded helper for backward compatibility.
      */
     public Command launchCommand(int ballCount) {
-        return sequential(
-                instant(() -> setLaunchConfig(ballCount, LAUNCH_ANGLE_DEGREES)),
-                waitUntil(() -> isAtTargetAngle(5.0) || commandTimer.milliseconds() > 300),
-                instant(this::setReturnConfig),
-                waitUntil(() -> isAtTargetAngle(5.0) || commandTimer.milliseconds() > 400),
-                instant(this::stop)
-        );
+        return launchCommand();
     }
 
     /**
@@ -243,8 +337,7 @@ public class CatapultSubsystem {
     public Command retractToHomeCommand() {
         return sequential(
                 instant(this::setReturnConfig),
-                waitUntil(() -> isAtTargetAngle(5.0) || commandTimer.milliseconds() > 400),
-                instant(this::stop)
+                waitUntil(() -> currentMode == Mode.HOLD || commandTimer.milliseconds() > 500)
         );
     }
 }

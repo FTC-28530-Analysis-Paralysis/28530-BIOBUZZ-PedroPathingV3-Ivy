@@ -12,23 +12,18 @@ import org.firstinspires.ftc.teamcode.subsystems.DriverAssist;
 import org.firstinspires.ftc.teamcode.subsystems.RobotContainer;
 
 /**
- * Everybot TeleOp OpMode combining Everybot mechanism controls with PedroPathing 3 and Ivy Commands:
+ * Everybot Competition TeleOp OpMode featuring:
  * 1. PedroPathing mecanum drive with DriverAssist (Field-Centric, Robot-Centric, and Hive Target Lock).
- * 2. Everybot Catapult Launches:
- *    - A Button: 1 Ball Launch
- *    - B Button: 2 Ball Launch
- *    - Y Button: 3 Ball Launch
- *    - Right Trigger: 4 Ball Launch
- *    - Right Bumper: Manual Retract / Move Catapult Back Down
+ * 2. Catapult Launching: Continuous Velocity-PIDF launch with instant release and controlled return.
  * 3. Everybot Intake controls (chained to transfer rollers): Left Trigger for Intake IN, Left Bumper for Intake OUT/Reverse.
- * 4. Flower Arm Servos: D-Pad Up = Up, D-Pad Down = Down, D-Pad Left = Mid.
+ * 4. Flower Arm Servos: D-Pad Up = Up, D-Pad Down = Ground, D-Pad Left = Mid, D-Pad Right = Flower.
  */
-@TeleOp(name = "Everybot TeleOp (PP3 + Ivy)", group = "01 Teleop")
+@TeleOp(name = "Everybot Competition TeleOp", group = "01 Teleop")
 public class EverybotPP3IvyTeleop extends OpMode {
 
-    private Follower follower;
-    private RobotContainer robot;
-    private DriverAssist driverAssist;
+    protected Follower follower;
+    protected RobotContainer robot;
+    protected DriverAssist driverAssist;
 
     @Override
     public void init() {
@@ -57,7 +52,7 @@ public class EverybotPP3IvyTeleop extends OpMode {
         }
 
         telemetry.addLine("=== EVERYBOT TELEOP CONFIGURATION ===");
-        telemetry.addData("[X Button] Selected Alliance", GameState.alliance.getName());
+        telemetry.addData("[X Button] Alliance", GameState.alliance.getName());
         telemetry.addData("Start Pose", "X: %.1f | Y: %.1f | Heading: %.1f°",
                 follower.pose().x(), follower.pose().y(), Math.toDegrees(follower.pose().heading()));
         telemetry.addLine("------------------------------------------");
@@ -81,7 +76,7 @@ public class EverybotPP3IvyTeleop extends OpMode {
         follower.update();
         Scheduler.execute();
 
-        // Telemetry
+        // Streamlined Competition Telemetry
         telemetry.addLine("=== EVERYBOT TELEOP (PP3 + IVY) ===");
         telemetry.addData("Alliance", GameState.alliance.getName());
         telemetry.addData("Drive Mode [Start Button]", driverAssist.getMode().getName());
@@ -90,13 +85,9 @@ public class EverybotPP3IvyTeleop extends OpMode {
         telemetry.addLine("--------------------------------");
         robot.catapult.addTelemetry(telemetry);
         robot.flowerArm.addTelemetry(telemetry);
-        telemetry.addLine("[A/B/Y/RT] Launch 1 / 2 / 3 / 4 Balls");
-        telemetry.addLine("[Right Bumper] Retract Catapult Down");
-        telemetry.addLine("[LT / LB] Intake IN / Intake REVERSE");
-        telemetry.addLine("[D-Pad Up/Down/Left] Flower Arm Up / Down / Mid");
     }
 
-    private void handleDriveControls() {
+    protected void handleDriveControls() {
         // Cycle Drive Modes: ROBOT_CENTRIC -> FIELD_CENTRIC -> FC_TARGET_LOCK -> ROBOT_CENTRIC
         if (gamepad1.startWasPressed()) {
             DriverAssist.DriveMode[] modes = {
@@ -117,10 +108,9 @@ public class EverybotPP3IvyTeleop extends OpMode {
         driverAssist.update(-gamepad1.left_stick_y, -gamepad1.left_stick_x, -gamepad1.right_stick_x);
     }
 
-    private void handleMechanismControls() {
+    protected void handleMechanismControls() {
         // -------------------------------------------------------------
         // INTAKE CONTROLS (Left Trigger = IN, Left Bumper = OUT/REVERSE)
-        // Everybot intake motor is physically chained to transfer rollers
         // -------------------------------------------------------------
         if (gamepad1.left_trigger > 0.2) {
             robot.intake.start();
@@ -131,16 +121,10 @@ public class EverybotPP3IvyTeleop extends OpMode {
         }
 
         // -------------------------------------------------------------
-        // CATAPULT LAUNCH CONTROLS (A=1 Ball, B=2 Balls, Y=3 Balls, RT=4 Balls)
+        // CATAPULT LAUNCH CONTROLS (A Button or Right Trigger = Launch)
         // -------------------------------------------------------------
-        if (gamepad1.aWasPressed()) {
-            Scheduler.schedule(robot.catapult.launchCommand(1));
-        } else if (gamepad1.bWasPressed()) {
-            Scheduler.schedule(robot.catapult.launchCommand(2));
-        } else if (gamepad1.yWasPressed()) {
-            Scheduler.schedule(robot.catapult.launchCommand(3));
-        } else if (gamepad1.rightTriggerWasPressed()) {
-            Scheduler.schedule(robot.catapult.launchCommand(4));
+        if (gamepad1.aWasPressed() || gamepad1.rightTriggerWasPressed()) {
+            Scheduler.schedule(robot.catapult.launchCommand());
         }
 
         // Manual Catapult Retract / Move Down
@@ -149,14 +133,16 @@ public class EverybotPP3IvyTeleop extends OpMode {
         }
 
         // -------------------------------------------------------------
-        // FLOWER ARM SERVO CONTROLS (D-Pad Up = Up, Down = Down, Left = Mid)
+        // FLOWER ARM SERVO CONTROLS (D-Pad Up = Up, Down = Ground, Left = Mid, Right = Flower)
         // -------------------------------------------------------------
         if (gamepad1.dpadUpWasPressed()) {
             robot.flowerArm.setUp();
         } else if (gamepad1.dpadDownWasPressed()) {
-            robot.flowerArm.setDown();
+            robot.flowerArm.setDownGround();
         } else if (gamepad1.dpadLeftWasPressed()) {
             robot.flowerArm.setMid();
+        } else if (gamepad1.dpadRightWasPressed()) {
+            robot.flowerArm.setFlowerPosition();
         }
     }
 }

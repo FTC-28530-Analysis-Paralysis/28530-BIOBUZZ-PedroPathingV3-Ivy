@@ -58,7 +58,7 @@ import java.util.Locale;
  * <p>When the Limelight is mounted on a tilting servo mechanism (managed by {@link SwivelSubsystem}):</p>
  * <ul>
  *   <li><b>Dynamic Pitch Angle:</b> Because the servo actively changes the camera's physical pitch
- *       (e.g., looking UP at the Hive vs. looking DOWN at the field), static camera mounting offsets in the
+ *       (e.g., looking UP at the Hive vs. looking DOWN_GROUND at the field), static camera mounting offsets in the
  *       Limelight Web UI should remain set to <code>0</code>.</li>
  *   <li><b>Repeatable Aiming:</b> Before reading Hive AprilTags, the autonomous or teleop routine commands
  *       <code>swivel.lookAtHive()</code>. Holding the servo at a fixed, repeatable angle ensures that any
@@ -71,7 +71,7 @@ import java.util.Locale;
  *   <li><b>2D Vertical Offset (<code>ty</code>):</b> The angle (in degrees) from the camera lens optical center
  *       vertically to the center of the AprilTag. When aimed from a known scoring position, an upright Hive
  *       yields a consistent <code>ty</code> baseline; if the Hive tips toward the robot (TIPPED UP),
- *       <code>ty</code> increases ($+ty$), and if it tips away (TIPPED DOWN), <code>ty</code> decreases ($-ty$).</li>
+ *       <code>ty</code> increases ($+ty$), and if it tips away (TIPPED DOWN_GROUND), <code>ty</code> decreases ($-ty$).</li>
  *   <li><b>3D Target Space Pose Pitch ({@link LLResultTypes.FiducialResult#getCameraPoseTargetSpace()}):</b>
  *       Limelight utilizes Perspective-n-Point (PnP) geometry solving across the 4 corners of the rigid square
  *       AprilTag to compute the tag's true 3D pose $(X, Y, Z, \text{Roll}, \text{Pitch}, \text{Yaw})$.
@@ -102,7 +102,7 @@ public class LimelightSubsystem {
         NO_TAGS_VISIBLE("No AprilTags Detected"),
         UPRIGHT("Upright / Neutral"),
         TIPPED_UP("Tipped UP"),
-        TIPPED_DOWN("Tipped DOWN");
+        TIPPED_DOWN("Tipped DOWN_GROUND");
 
         private final String description;
         HiveTipState(String description) { this.description = description; }
@@ -191,7 +191,7 @@ public class LimelightSubsystem {
     }
 
     /**
-     * Returns true if the Hive is detected to be tipped either UP or DOWN.
+     * Returns true if the Hive is detected to be tipped either UP or DOWN_GROUND.
      */
     public boolean isHiveTipped() {
         HiveTipState state = getHiveTipState();
