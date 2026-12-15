@@ -23,13 +23,13 @@ public class FlowerArmSubsystem {
     // Right Servo: Up = 0.11, Mid = 0.30, Down = 0.48 (Tunable)
     public static double LEFT_UP_POS   = 0.9; // Slightly lower than 1 to prevent hard stop binding
     public static double LEFT_MID_POS = 0.5; // Filter and block nectar
-    public static double LEFT_FLOWER_POS = 0.2;
-    public static double LEFT_DOWN_POS = 0.1; // Slightly higher than 0 to prevent hard stop binding
+    public static double LEFT_FLOWER_POS = 0.4;
+    public static double LEFT_DOWN_POS = 0.2; // Slightly higher than 0 to prevent hard stop binding
 
     public static double RIGHT_UP_POS   = 0.1;
     public static double RIGHT_MID_POS = 0.5; // Filter and block nectar
-    public static double RIGHT_FLOWER_POS = 0.8;
-    public static double RIGHT_DOWN_POS = 0.9; // Matched position for right servo
+    public static double RIGHT_FLOWER_POS = 0.6;
+    public static double RIGHT_DOWN_POS = 0.8; // Matched position for right servo
 
     public enum ArmPosition {
         UP("UP (Home)"),

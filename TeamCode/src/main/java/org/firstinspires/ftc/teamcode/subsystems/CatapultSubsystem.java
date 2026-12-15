@@ -190,7 +190,7 @@ public class CatapultSubsystem {
      */
     public double getCurrentAngleDegrees() {
         if (leftCatapult == null) return 0.0;
-        double currentTicks = leftCatapult.getCurrentPosition();
+        double currentTicks = -leftCatapult.getCurrentPosition(); // Negated so upward movement reads as positive degrees
         return ticksToDegrees(currentTicks);
     }
 
@@ -253,7 +253,7 @@ public class CatapultSubsystem {
             pidfTimer.reset();
             if (dt <= 0.0 || dt > 0.2) dt = 0.02;
 
-            double error = targetAngleDegrees - currentAngle;
+            double error = currentAngle - targetAngleDegrees; // Positive when above target (0)
             double pTerm = activeConfig.kV * error;
 
             integralSum += error * dt;
@@ -266,9 +266,10 @@ public class CatapultSubsystem {
             double fTerm = activeConfig.kF * Math.cos(Math.toRadians(currentAngle));
 
             double power = pTerm + iTerm + dTerm + fTerm;
+            //power = -power; // Invert power direction for correct retraction
             power = Math.max(-activeConfig.maxPower, Math.min(activeConfig.maxPower, power));
 
-            if (currentAngle <= REST_ANGLE_DEGREES + 2.0 || commandTimer.milliseconds() > 400) {
+            if (currentAngle <= REST_ANGLE_DEGREES + 2.0 || commandTimer.milliseconds() > 2000) {
                 currentMode = Mode.HOLD;
                 stop();
             } else {
