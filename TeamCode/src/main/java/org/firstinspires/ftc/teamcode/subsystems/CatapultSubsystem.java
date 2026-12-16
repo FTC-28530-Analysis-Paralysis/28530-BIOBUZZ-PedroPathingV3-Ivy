@@ -55,7 +55,7 @@ public class CatapultSubsystem {
     }
 
     // Unified Launch Velocity-PIDF Parameters (Single tuning configuration for all payload combinations)
-    public static BallPidfConfig PIDF_LAUNCH = new BallPidfConfig(0.0035, 0.0001, 0.0006, 0.07, 0.95, 550.0);
+    public static BallPidfConfig PIDF_LAUNCH = new BallPidfConfig(0.0035, 0.0001, 0.0006, 0.07, 1.00, 1000.0);
 
     // Return Position-PIDF Configuration (high return power to overcome rubber bands)
     public static BallPidfConfig PIDF_RETURN = new BallPidfConfig(0.015, 0.0, 0.0005, 0.0, 1.00, 0.0);
