@@ -9,7 +9,7 @@ import org.firstinspires.ftc.teamcode.subsystems.CatapultSubsystem;
 /**
  * Practice & Tuning TeleOp OpMode for Everybot extending competition TeleOp.
  * Provides live gamepad2 parameter selection and tuning for unified Catapult Velocity-PIDF
- * parameters (kV, kD, kF, Target Velocity, Launch Max Power, Return kP/kD) and Flower Arm position nudging.
+ * parameters (kV, kD, kF, Target Velocity, Launch Max Power, Return kP/kD/Max Power) and Flower Arm position nudging.
  */
 @TeleOp(name = "Everybot Tuning & Practice TeleOp", group = "02 Tuning")
 public class EverybotTuningTeleop extends EverybotPP3IvyTeleop {
