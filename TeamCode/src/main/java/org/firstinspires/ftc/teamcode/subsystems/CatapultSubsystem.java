@@ -70,16 +70,16 @@ public class CatapultSubsystem {
     public static double LAUNCH_MAX_POWER = 1.00;
 
     /** Target launch release velocity in degrees per second (deg/sec). Live editable via FTC Dashboard. */
-    public static double LAUNCH_TARGET_VELOCITY = 1000.0;
+    public static double LAUNCH_TARGET_VELOCITY = 1200.0;
 
     /** Return Position Proportional gain (kP). Live editable via FTC Dashboard. */
-    public static double RETURN_KP = 0.015;
+    public static double RETURN_KP = 0.0310;
 
     /** Return Integral gain (kI). Live editable via FTC Dashboard. */
     public static double RETURN_KI = 0.0;
 
     /** Return Position Derivative damping gain (kD). Live editable via FTC Dashboard. */
-    public static double RETURN_KD = 0.0005;
+    public static double RETURN_KD = 0.0015;
 
     /** Return motor maximum power limit cap [0.10 - 1.00]. Live editable via FTC Dashboard. */
     public static double RETURN_MAX_POWER = 1.00;
@@ -144,14 +144,18 @@ public class CatapultSubsystem {
     /**
      * Unified Launch Velocity-PIDF Parameters.
      * Single tuning configuration for launch stroke execution across all payload combinations.
+     * Kept private so FTC Dashboard @Config only exposes the top-level LAUNCH_* fields.
      */
-    public static BallPidfConfig PIDF_LAUNCH = new BallPidfConfig(0.0035, 0.0001, 0.0006, 0.07, 1.00, 1000.0);
+    private static final BallPidfConfig PIDF_LAUNCH = new BallPidfConfig(
+            LAUNCH_KV, LAUNCH_KI, LAUNCH_KD, LAUNCH_KF, LAUNCH_MAX_POWER, LAUNCH_TARGET_VELOCITY);
 
     /**
      * Return Position-PIDF Configuration.
      * Provides position return control to overcome rubber band tension back to home.
+     * Kept private so FTC Dashboard @Config only exposes the top-level RETURN_* fields.
      */
-    public static BallPidfConfig PIDF_RETURN = new BallPidfConfig(0.015, 0.0, 0.0005, 0.0, 1.00, 0.0);
+    private static final BallPidfConfig PIDF_RETURN = new BallPidfConfig(
+            RETURN_KP, RETURN_KI, RETURN_KD, 0.0, RETURN_MAX_POWER, 0.0);
 
     /** Active operational state mode. */
     private Mode currentMode = Mode.HOLD;
@@ -229,6 +233,11 @@ public class CatapultSubsystem {
         RETURN_KI = PIDF_RETURN.kI;
         RETURN_KD = PIDF_RETURN.kD;
         RETURN_MAX_POWER = PIDF_RETURN.maxPower;
+
+        FtcDashboard dashboard = FtcDashboard.getInstance();
+        if (dashboard != null) {
+            dashboard.updateConfig();
+        }
     }
 
     /**
@@ -255,7 +264,7 @@ public class CatapultSubsystem {
             leftCatapult.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
             rightCatapult.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
 
-            pushToDashboardConfig();
+            syncDashboardConfig();
             pidfTimer.reset();
         } catch (Exception e) {
             if (telemetry != null) {
@@ -328,7 +337,7 @@ public class CatapultSubsystem {
                 PIDF_LAUNCH.kF = Math.max(0.00, Math.min(0.30, PIDF_LAUNCH.kF + step));
                 break;
             case TARGET_VELOCITY:
-                PIDF_LAUNCH.targetVelocityDegSec = Math.max(100.0, Math.min(1000.0, PIDF_LAUNCH.targetVelocityDegSec + step));
+                PIDF_LAUNCH.targetVelocityDegSec = Math.max(100.0, Math.min(1500.0, PIDF_LAUNCH.targetVelocityDegSec + step));
                 break;
             case LAUNCH_MAX_POWER:
                 PIDF_LAUNCH.maxPower = Math.max(0.10, Math.min(1.00, PIDF_LAUNCH.maxPower + step));
@@ -639,8 +648,11 @@ public class CatapultSubsystem {
 
         telemetry.addData("Catapult Mode / Angle", "%s | Current: %.1f° / Target: %.1f°",
                 currentMode.name(), getCurrentAngleDegrees(), targetAngleDegrees);
+        double displayedTargetVel = (currentMode == Mode.RETRACTING)
+                ? PIDF_RETURN.targetVelocityDegSec
+                : PIDF_LAUNCH.targetVelocityDegSec;
         telemetry.addData("Catapult Velocity (Current / Target)", "%.1f°/s / %.1f°/s",
-                getCurrentVelocityDegPerSec(), activeConfig.targetVelocityDegSec);
+                getCurrentVelocityDegPerSec(), displayedTargetVel);
         telemetry.addData("Catapult Motor Power", "L: %.2f | R: %.2f",
                 leftCatapult.getPower(), rightCatapult.getPower());
         telemetry.addData("Previous Launch Velocity", "%.1f°/s", previousLaunchVelocity);

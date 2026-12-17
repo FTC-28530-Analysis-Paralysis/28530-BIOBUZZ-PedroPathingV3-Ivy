@@ -60,7 +60,18 @@ public class EverybotTuningTeleop extends EverybotPP3IvyTeleop {
     public void init() {
         super.init();
         // Route telemetry to both Driver Station and FTC Dashboard
-        telemetry = new MultipleTelemetry(telemetry, FtcDashboard.getInstance().getTelemetry());
+        FtcDashboard dashboard = FtcDashboard.getInstance();
+        if (dashboard != null) {
+            telemetry = new MultipleTelemetry(telemetry, dashboard.getTelemetry());
+        }
+    }
+
+    @Override
+    public void init_loop() {
+        super.init_loop();
+        robot.catapult.syncDashboardConfig();
+        telemetry.addLine("--------------------------------");
+        robot.catapult.addTelemetry(telemetry);
     }
 
     @Override
